@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf8">
+<style>
+  @font-face { font-family: Fredoka; src: url(/node_modules/@fontsource/fredoka-one/files/fredoka-one-latin-400-normal.woff2) }
+  body { margin: 0; overflow: hidden; font-family: Fredoka, sans-serif }
+  #gui, #gui * { position: absolute; box-sizing: border-box }
+  #gui { inset: 0; overflow: hidden }
+  #gui span { position: static }
+</style>
+<div id="world"></div><div id="gui"></div>
+<script type="module">
+import * as T from '/node_modules/three/build/three.module.js';
+
+const css = (c, t = 0) => `rgba(${c.map(v => Math.round(v * 255))},${1 - t})`;
+
+// Draw a Roblox GUI object as HTML. Good enough to check sizes, overlaps and colours.
+function gui(node, parent) {
+  node.children = Object.values(node.children); // an empty Lua list arrives as {}
+  if (node.Visible === false || /^UI/.test(node.class)) return;
+  const el = document.createElement('div'), s = el.style, kid = c => node.children.find(k => k.class === c);
+  const size = node.Size || [0, 0, 0, 0], at = node.Position || [0, 0, 0, 0], anchor = node.AnchorPoint || [0, 0];
+  s.width = `calc(${size[0] * 100}% + ${size[1]}px)`; s.height = `calc(${size[2] * 100}% + ${size[3]}px)`;
+  s.left = `calc(${at[0] * 100}% + ${at[1]}px)`; s.top = `calc(${at[2] * 100}% + ${at[3]}px)`;
+  const scales = node.children.filter(k => k.class === 'UIScale').reduce((a, k) => a * (k.Scale ?? 1), 1);
+  s.transformOrigin = `${anchor[0] * 100}% ${anchor[1] * 100}%`;
+  s.transform = `translate(${-anchor[0] * 100}%,${-anchor[1] * 100}%) scale(${scales}) rotate(${node.Rotation || 0}deg)`;
+  if (node.BackgroundColor3 && (node.BackgroundTransparency ?? 0) < 1) s.background = css(node.BackgroundColor3, node.BackgroundTransparency);
+  if (node.ClipsDescendants) s.overflow = 'hidden';
+  s.zIndex = node.ZIndex ?? 1;
+  const corner = kid('UICorner'), stroke = kid('UIStroke');
+  if (corner) s.borderRadius = corner.CornerRadius[0] ? '9999px' : corner.CornerRadius[1] + 'px';
+  if (stroke && stroke.ApplyStrokeMode === 'Border') s.boxShadow = `0 0 0 ${stroke.Thickness}px ${css(stroke.Color)}`;
+  if (node.Text !== undefined) {
+    const text = document.createElement('span');
+    let words = node.Text.replace(/<font size="\d+">|<\/font>/g, '');
+    if (node.MaxVisibleGraphemes >= 0) words = [...words].slice(0, node.MaxVisibleGraphemes).join('');
+    text.textContent = words;
+    Object.assign(s, { display: 'flex', alignItems: 'center', justifyContent: node.TextXAlignment === 'Left' ? 'flex-start' : 'center', textAlign: node.TextXAlignment === 'Left' ? 'left' : 'center' });
+    s.color = css(node.TextColor3 || [0, 0, 0], node.TextTransparency || 0);
+    s.fontSize = (node.TextSize || 14) * 0.86 + 'px'; s.lineHeight = 1.15; s.whiteSpace = node.TextWrapped ? 'pre-wrap' : 'pre';
+    if (stroke && stroke.ApplyStrokeMode !== 'Border') { s.webkitTextStroke = `${stroke.Thickness * 2}px ${css(stroke.Color)}`; s.paintOrder = 'stroke fill'; }
+    el.append(text);
+    el.fit = node.TextScaled;
+    el.text = text;
+  }
+  parent.append(el);
+  if (el.fit) { let px = 200; do { s.fontSize = (px -= 2) + 'px'; } while (px > 6 && (el.text.offsetWidth > el.clientWidth || el.text.offsetHeight > el.clientHeight)); }
+  if (el.text && !node.TextScaled && node.Size && (el.text.offsetWidth > el.clientWidth + 2 || el.text.offsetHeight > el.clientHeight + 2) && !(node.MaxVisibleGraphemes >= 0)) window.spills.push(node.Text);
+  for (const child of node.children) gui(child, el);
+  return el;
+}
+
+window.draw = async (d, w, h) => {
+  await document.fonts.load('20px Fredoka');
+  window.spills = [];
+  const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(devicePixelRatio); r.setSize(w, h); r.shadowMap.enabled = true;
+  document.getElementById('world').replaceChildren(r.domElement);
+  const scene = new T.Scene(); scene.background = new T.Color('#cdeaf8'); scene.fog = new T.Fog('#dff0f7', 150, 420);
+  scene.add(new T.HemisphereLight('#ffffff', '#ead9cf', 2.1));
+
+  const matrix = (m, s = [1, 1, 1]) => new T.Matrix4().set(m[3] * s[0], m[4] * s[1], m[5] * s[2], m[0], m[6] * s[0], m[7] * s[1], m[8] * s[2], m[1], m[9] * s[0], m[10] * s[1], m[11] * s[2], m[2], 0, 0, 0, 1);
+  const cam = new T.PerspectiveCamera(d.cam.fov || 70, w / h, 0.1, 900);
+  if (d.cam.cf) { cam.matrixAutoUpdate = false; cam.matrix.copy(matrix(d.cam.cf)); cam.matrix.decompose(cam.position, cam.quaternion, cam.scale); cam.matrixAutoUpdate = true; }
+  else { cam.position.set(...d.cam.eye); cam.lookAt(...d.cam.at); }
+  cam.updateMatrixWorld();
+
+  const look = new T.Vector3(0, 0, -20).applyMatrix4(cam.matrixWorld);
+  const sun = new T.DirectionalLight('#fff3dd', 1.9); sun.position.copy(look).add(new T.Vector3(40, 90, 50)); sun.target.position.copy(look);
+  const R = d.cam.shadow || 60; Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 400 });
+  sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.castShadow = true; scene.add(sun, sun.target);
+
+  const shapes = { Block: new T.BoxGeometry(1, 1, 1), Ball: new T.SphereGeometry(0.5, 28, 20), Cylinder: new T.CylinderGeometry(0.5, 0.5, 1, 40).rotateZ(Math.PI / 2) };
+  const paints = {};
+  for (const p of d.parts) {
+    const colour = new T.Color().setRGB(...p.colour, T.SRGBColorSpace), key = colour.getHexString() + p.t;
+    paints[key] ||= new T.MeshStandardMaterial({ color: colour, roughness: 0.75, transparent: p.t > 0, opacity: 1 - p.t, depthWrite: p.t < 0.5 });
+    const mesh = new T.Mesh(shapes[p.shape], paints[key]);
+    mesh.castShadow = p.t < 0.3; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.matrix.copy(matrix(p.cf, p.size)); scene.add(mesh);
+  }
+  for (const sign of Object.values(d.signs)) {
+    const [W, H, D] = sign.size, c = document.createElement('canvas'), g = c.getContext('2d'), label = sign.gui.children.find(k => k.Text); if (!label) continue;
+    c.width = W * 60; c.height = H * 60; const lines = label.Text.replace(/<[^>]+>/g, '').split('\n');
+    let px = c.height / lines.length; do { g.font = `${--px}px Fredoka`; } while (Math.max(...lines.map(l => g.measureText(l).width)) > c.width * 0.9 || px * lines.length * 1.1 > c.height * 0.9);
+    g.fillStyle = css(label.TextColor3); g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((l, i) => g.fillText(l, c.width / 2, c.height / 2 + (i - (lines.length - 1) / 2) * px * 1.1));
+    const mesh = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true })); mesh.material.map.colorSpace = T.SRGBColorSpace;
+    const turn = new T.Matrix4().makeRotationY(sign.face === 'Front' ? Math.PI : 0);
+    mesh.matrixAutoUpdate = false; mesh.matrix.copy(matrix(sign.cf).multiply(turn).multiply(new T.Matrix4().makeTranslation(0, 0, D / 2 + 0.05))); scene.add(mesh);
+  }
+  r.render(scene, cam);
+
+  const layer = document.getElementById('gui'); layer.replaceChildren();
+  for (const b of Object.values(d.billboards)) {
+    const at = new T.Vector3(...b.at), depth = -at.clone().applyMatrix4(cam.matrixWorldInverse).z; if (depth < 0.5 || depth > 150) continue;
+    at.project(cam); const perStud = h / (2 * Math.tan(cam.fov * Math.PI / 360) * depth);
+    const box = document.createElement('div'), bw = b.size[0] * perStud + b.size[1], bh = b.size[2] * perStud + b.size[3];
+    Object.assign(box.style, { width: bw + 'px', height: bh + 'px', left: (at.x + 1) / 2 * w - bw / 2 + b.nudge[0] * bw + 'px', top: (1 - at.y) / 2 * h - bh / 2 - b.nudge[1] * bh + 'px' });
+    layer.append(box); for (const child of b.gui.children) gui(child, box);
+  }
+  for (const screen of Object.values(d.screens)) {
+    const box = document.createElement('div'); Object.assign(box.style, { left: 0, right: 0, top: '58px', bottom: 0 }); // below Roblox's top bar
+    layer.append(box); for (const child of screen.children) gui(child, box);
+  }
+  return window.spills;
+};
+window.ready = true;
+</script>

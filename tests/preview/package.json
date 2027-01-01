@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource/fredoka-one": "^5.0.0",
+    "three": "^0.188.0"
+  }
+}
