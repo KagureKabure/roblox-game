@@ -420,13 +420,28 @@ Runtime.play(0.5)
 check(data().biscuits <= honest + 2 and #data().interns == 2, "made-up messages outside a shift do nothing")
 Net.StartShift:FireServer("TrashPicker")
 Runtime.play(4)
+-- "drop" always gets an answer while you're carrying something, and never an oopsie.
+local answers = 0
+local listen = Runtime.onToClient
+Runtime.onToClient = function(name, payload)
+	if name == "Shift" then
+		for _, event in payload do
+			answers += if event.kind == "scooped" or event.kind == "dropped" then 1 else 0
+		end
+	end
+	listen(name, payload)
+end
 for _ = 1, 400 do
-	Net.JobAction:FireServer("scoop", math.random(1, 20))
-	Net.JobAction:FireServer("feed")
+	for id in pieces do
+		Net.JobAction:FireServer("scoop", id)
+	end
+	Net.JobAction:FireServer("drop")
 end
 Net.Landed:FireServer(66, -50)
 Runtime.play(0.5)
-check(seen.ShiftEnd == nil or oopsies < 3, "a flood of messages doesn't finish the shift")
+Runtime.onToClient = listen
+check(answers <= 15, `a flood of messages is cut off ({answers} got through, of thousands)`)
+check(Runtime.player:GetAttribute("Job") == "TrashPicker", "and the shift carries on")
 Runtime.play(60)
 click("Later")
 
