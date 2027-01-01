@@ -1,5 +1,6 @@
 -- Makes the place file, with the park already standing in it: lune run tools/build
--- Needs `rojo` on the PATH. Open build/GetAJobSimulator.rbxlx in Studio.
+-- Needs `rojo` on the PATH. Open PuddlePark.rbxl in Studio. It's committed too, so
+-- anyone can download it without these tools: run this again after changing the game.
 --
 -- The game can build the park by itself when it starts, but then the editor looks empty
 -- until you press Play. So this runs the same code here and saves what it made.
@@ -8,7 +9,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local Runtime = require("../tests/fake/Runtime")
 
-local OUT = "build/GetAJobSimulator.rbxlx"
+local OUT = "PuddlePark.rbxl"
 -- Who to show in the editor. They're drawn by each player's own computer in the real
 -- game, so the server clears these away when it starts.
 local RESIDENTS = { "Binny", "Boss Bun", "Mailbox", "Cannon", "Pudding", "Lamppost", "Lonely duck" }
@@ -18,7 +19,9 @@ local function copy(fake, parent)
 	local real = roblox.Instance.new(fake.ClassName)
 	real.Name = fake.Name
 	for key, value in fake._set do
-		if not Runtime.isFake(value) then
+		if key == "Font" then
+			real.FontFace = roblox.Font.fromEnum(value) -- how files store it
+		elseif not Runtime.isFake(value) then
 			real[key] = value
 		end
 	end
@@ -33,9 +36,6 @@ local function copy(fake, parent)
 	return real
 end
 
-if not fs.isDir("build") then
-	fs.writeDir("build")
-end
 local rojo = process.exec("rojo", { "build", "-o", OUT })
 assert(rojo.ok, rojo.stderr)
 local place = roblox.deserializePlace(fs.readFile(OUT))
@@ -70,5 +70,5 @@ camera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(0, 34, 78), roblox.Vecto
 camera.Parent = workspace
 workspace.CurrentCamera = camera
 
-fs.writeFile(OUT, roblox.serializePlace(place, true))
+fs.writeFile(OUT, roblox.serializePlace(place, false))
 print(`{OUT}: the scripts, and {copied} pieces of park`)

@@ -1,6 +1,6 @@
 -- Plays the first few minutes of the real game with a pretend player: lune run tests/play
 -- Needs `rojo` on the PATH, because it loads the project the way Rojo lays it out.
--- PLACE=build/GetAJobSimulator.rbxlx plays the built place file. SCREEN=844x390 is a phone.
+-- PLACE=PuddlePark.rbxl plays the built place file. SCREEN=844x390 is a phone.
 local process = require("@lune/process")
 local Runtime = require("./fake/Runtime")
 local R = Runtime.roblox
@@ -182,7 +182,7 @@ end
 print("a new player's first visit")
 Runtime.loadProject()
 if process.env.PLACE then
-	-- PLACE=build/GetAJobSimulator.rbxlx plays a file fresh from `lune run tools/build`, the
+	-- PLACE=PuddlePark.rbxl plays a file fresh from `lune run tools/build`, the
 	-- way you'd first open it: the park is already there, and saving isn't available.
 	Runtime.loadPlace(process.env.PLACE)
 	Runtime.storeWorks = false

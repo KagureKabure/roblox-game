@@ -5,7 +5,9 @@ design doc, **the fun test**: Puddle Park, two jobs, the cannon and three intern
 
 ## Play it
 
-**Quickest:** open `GetAJobSimulator.rbxlx` in Roblox Studio and press Play. Build it with:
+**Quickest:** download [`PuddlePark.rbxl`](PuddlePark.rbxl), open it in Roblox Studio and press Play.
+
+After changing the game, make that file again with:
 
 ```bash
 lune run tools/build
@@ -91,7 +93,7 @@ first intern, and leaving and coming back. To get pictures of that run, see the 
 To play the built place file instead, the way it is when you first open it:
 
 ```bash
-PLACE=build/GetAJobSimulator.rbxlx lune run tests/play
+PLACE=PuddlePark.rbxl lune run tests/play
 ```
 
 The pretend Roblox has no physics, sound or real saving, so those need a go in Studio.
