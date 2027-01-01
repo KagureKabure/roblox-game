@@ -1,0 +1,9 @@
+/build/
+*.rbxl
+!/PuddlePark.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+node_modules/
+package-lock.json
