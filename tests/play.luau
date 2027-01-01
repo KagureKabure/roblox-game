@@ -1,5 +1,6 @@
 -- Plays the first few minutes of the real game with a pretend player: lune run tests/play
 -- Needs `rojo` on the PATH, because it loads the project the way Rojo lays it out.
+-- PLACE=build/GetAJobSimulator.rbxlx plays the built place file. SCREEN=844x390 is a phone.
 local process = require("@lune/process")
 local Runtime = require("./fake/Runtime")
 local R = Runtime.roblox
@@ -180,8 +181,18 @@ end
 --------------------------------------------------------------------- a brand new player
 print("a new player's first visit")
 Runtime.loadProject()
+if process.env.PLACE then
+	-- PLACE=build/GetAJobSimulator.rbxlx plays a file fresh from `lune run tools/build`, the
+	-- way you'd first open it: the park is already there, and saving isn't available.
+	Runtime.loadPlace(process.env.PLACE)
+	Runtime.storeWorks = false
+	check(Runtime.service("Workspace"):FindFirstChild("PreviewOnly"), "the editor shows the characters")
+	local view = R.CFrame.lookAt(R.Vector3.new(0, 34, 78), R.Vector3.new(0, 2, 0))
+	shot("0-editor", { cf = { view:GetComponents() }, fov = 70 })
+end
 Runtime.startServer()
 Runtime.play(0.2)
+check(not Runtime.service("Workspace"):FindFirstChild("PreviewOnly"), "no stand-ins left in the game")
 local started = Runtime.now()
 Runtime.addPlayer("Hands", 101)
 if process.env.SCREEN then
@@ -426,11 +437,18 @@ check(last.biscuits >= honest, "biscuits never go missing")
 Players.PlayerRemoving:Fire(Runtime.player)
 Runtime.play(1)
 local saved = Runtime.saved.player_101
-check(
-	saved and saved.biscuits == last.biscuits and #saved.interns == 2,
-	`saved {saved and saved.biscuits} biscuits`
-)
-check(saved and saved.hired and saved.stamps.PupWalker, "saved the job, the stamp and the intro being done")
+if Runtime.storeWorks then
+	check(
+		saved and saved.biscuits == last.biscuits and #saved.interns == 2,
+		`saved {saved and saved.biscuits} biscuits`
+	)
+	check(
+		saved and saved.hired and saved.stamps.PupWalker,
+		"saved the job, the stamp and the intro being done"
+	)
+else
+	check(saved == nil, "nothing to save to, and nothing broke")
+end
 
 print("")
 check(#Runtime.errors == 0, `no script errors ({#Runtime.errors})`)

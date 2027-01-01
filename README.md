@@ -8,8 +8,11 @@ design doc, **the fun test**: Puddle Park, two jobs, the cannon and three intern
 **Quickest:** open `GetAJobSimulator.rbxlx` in Roblox Studio and press Play. Build it with:
 
 ```bash
-rojo build -o build/GetAJobSimulator.rbxlx
+lune run tools/build
 ```
+
+That puts the park in the file, so you can see it in the editor. The folder called `PreviewOnly` holds
+stand-ins for the characters; the game swaps them for the real ones when it starts.
 
 **While you're changing things:** run this, then press Connect in the Rojo plugin in Studio. Edits to
 the files show up in Studio as you save.
@@ -55,8 +58,10 @@ From the design doc. Watch, and don't explain anything.
 The server runs the rules in `src/shared/Rules` and decides all pay. The client only says "I pressed the
 button" and shows what happened.
 
-The park is built by `ParkService` when the server starts. To arrange it by hand instead, press Play,
-copy `Workspace.Park`, stop, and paste it in. If a `Park` is already there the game uses it.
+`ParkService` builds the park from `ParkMap`. If there's already a `Park` in Workspace the game uses that
+one, so you can move trees and benches by hand in Studio. After changing `ParkMap`, run
+`lune run tools/build` again, or delete `Workspace.Park` and the game will build a fresh one. Move the
+pond, pudding, trampoline, cannon and signs in `ParkMap`, not by hand, because the rules read it too.
 
 ### Adding a job
 
@@ -82,6 +87,12 @@ lune run tests/play
 the real server and client code inside a pretend Roblox: the cardboard box, both jobs, a firing, the
 first intern, and leaving and coming back. To get pictures of that run, see the top of
 `tests/preview/render.mjs`.
+
+To play the built place file instead, the way it is when you first open it:
+
+```bash
+PLACE=build/GetAJobSimulator.rbxlx lune run tests/play
+```
 
 The pretend Roblox has no physics, sound or real saving, so those need a go in Studio.
 

@@ -4,6 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
 local JobConfig = require(ReplicatedStorage.Shared.Config.JobConfig)
 Workspace:WaitForChild("Park")

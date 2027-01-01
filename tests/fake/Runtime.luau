@@ -702,6 +702,52 @@ function Runtime.loadProject()
 	end
 end
 
+-- Put what's standing in a real place file's Workspace into the pretend one.
+function Runtime.loadPlace(path)
+	local database = roblox.getReflectionDatabase()
+	local properties = {} -- class -> the names worth reading
+	local function propertiesOf(class)
+		if not properties[class] then
+			properties[class] = {}
+			local at = class
+			while at do
+				local info = database:GetClass(at)
+				for name in info.Properties do
+					if name ~= "Parent" and name ~= "Name" and name ~= "Font" then
+						table.insert(properties[class], name)
+					end
+				end
+				at = info.Superclass
+			end
+		end
+		return properties[class]
+	end
+	local function build(real, parent)
+		local object = new(real.ClassName)
+		object.Name = real.Name
+		for _, key in propertiesOf(real.ClassName) do
+			local ok, value = pcall(function()
+				return real[key]
+			end)
+			if ok and value ~= nil and typeof(value) ~= "Instance" then
+				object._set[key] = value
+			end
+		end
+		for key, value in real:GetAttributes() do
+			object._attributes[key] = value
+		end
+		for _, child in real:GetChildren() do
+			build(child, object)
+		end
+		object.Parent = parent
+	end
+	for _, child in roblox.deserializePlace(fs.readFile(path)):GetService("Workspace"):GetChildren() do
+		if child.ClassName ~= "Camera" and child.ClassName ~= "Terrain" then
+			build(child, workspace)
+		end
+	end
+end
+
 --------------------------------------------------------------------- a player
 Runtime.goal = nil -- where the pretend player is walking: { x, z }
 function Runtime.addPlayer(name, userId)

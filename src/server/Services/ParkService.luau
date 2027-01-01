@@ -1,8 +1,8 @@
 -- Builds Puddle Park: everything that stays put. Anything with a face is drawn by the
 -- client instead (client/Controllers/WorldController), so it can blink and wobble.
 --
--- To shape the park by hand: press Play, copy Workspace.Park, stop, paste it back in.
--- If a Park is already there, this leaves it alone.
+-- If a Park is already in Workspace this leaves it alone. `lune run tools/build` puts one
+-- in the place file, so you can see it, and move trees about, without pressing Play.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
